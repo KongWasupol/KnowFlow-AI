@@ -1,5 +1,6 @@
 from pathlib import Path
 import pytest
+from pypdf import PdfWriter
 from app.services.pdf_service import extract_pdf_text, validate_pdf
 
 def test_extract_pdf_text():
@@ -58,3 +59,27 @@ def test_validate_corrupted_pdf(tmp_path):
 
     with pytest.raises(ValueError):
         validate_pdf(str(corrupted_file))
+
+def test_validate_encrypted_pdf(tmp_path):
+    encrypted_file = tmp_path / "encrypted.pdf"
+
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.encrypt("secret")
+
+    with encrypted_file.open("wb") as file:
+        writer.write(file)
+
+    with pytest.raises(ValueError, match="Encrypted"):
+        validate_pdf(str(encrypted_file))
+
+def test_validate_zero_page_pdf(tmp_path):
+    empty_pdf = tmp_path / "zero_pages.pdf"
+
+    writer = PdfWriter()
+
+    with empty_pdf.open("wb") as file:
+        writer.write(file)
+
+    with pytest.raises(ValueError, match="no pages"):
+        validate_pdf(str(empty_pdf))

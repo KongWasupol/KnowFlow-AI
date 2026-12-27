@@ -1,11 +1,14 @@
 ﻿from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.api.routes.documents import router as documents_router
 
 app = FastAPI(
     title="KnowFlow AI API",
     description="AI-powered knowledge assistant using RAG.",
     version="0.1.0"
 )
+
+app.include_router(documents_router)
 
 # Configure CORS
 app.add_middleware(
