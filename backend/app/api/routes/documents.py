@@ -1,20 +1,29 @@
+
 import tempfile
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, UploadFile, File, HTTPException
 
+from app.models.document import DocumentMetadata
 from app.services.pdf_service import validate_pdf, extract_pdf_text
+from app.services.metadata_service import save_document_metadata
 
+from app.services.metadata_service import (
+    save_document_metadata,
+    get_all_document_metadata,
+    get_document_metadata
+)
 
 router = APIRouter(
     prefix="/documents",
     tags=["Documents"]
 )
 
-STORAGE_DIR = Path(__file__).resolve().parents[4] / "storage"
+STORAGE_DIR = Path(__file__).resolve().parents[4] / "storage" / "documents"
 
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+
 
 @router.post("/upload")
 async def upload_document(file: UploadFile = File(...)):
@@ -50,6 +59,18 @@ async def upload_document(file: UploadFile = File(...)):
     # Extract text from the saved PDF.
     extracted_pages = extract_pdf_text(str(saved_file_path))
 
+    # Create document metadata.
+    metadata = DocumentMetadata(
+        document_id=document_id,
+        filename=file.filename or "uploaded.pdf",
+        file_path=str(saved_file_path),
+        content_type=file.content_type or "application/pdf",
+        page_count=len(extracted_pages)
+    )
+
+    # Save document metadata as JSON.
+    save_document_metadata(metadata)
+
     return {
         "document_id": document_id,
         "filename": file.filename,
@@ -58,3 +79,31 @@ async def upload_document(file: UploadFile = File(...)):
         "pages": extracted_pages,
         "message": "PDF uploaded and processed successfully."
     }
+
+
+@router.get("/")
+async def list_documents():
+
+    # Retrieve all document metadata.
+    documents = get_all_document_metadata()
+
+    return {
+        "documents": documents,
+        "total": len(documents)
+    }
+
+
+@router.get("/{document_id}")
+async def get_document(document_id: str):
+
+    # Retrieve document metadata by ID.
+    document = get_document_metadata(document_id)
+
+    # Return 404 if the document doesn't exist.
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found."
+        )
+
+    return document
