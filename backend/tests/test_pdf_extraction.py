@@ -83,3 +83,18 @@ def test_validate_zero_page_pdf(tmp_path):
 
     with pytest.raises(ValueError, match="no pages"):
         validate_pdf(str(empty_pdf))
+
+def test_extract_pdf_text_missing_file():
+    with pytest.raises(FileNotFoundError):
+        extract_pdf_text("storage/nonexistent.pdf")
+
+
+def test_extract_corrupted_pdf(tmp_path):
+    corrupted_file = tmp_path / "corrupted.pdf"
+
+    corrupted_file.write_bytes(
+        b"%PDF-1.4\nThis is not a valid PDF."
+    )
+
+    with pytest.raises(ValueError, match="corrupted or unreadable"):
+        extract_pdf_text(str(corrupted_file))

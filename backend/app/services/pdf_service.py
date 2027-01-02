@@ -52,6 +52,7 @@ def validate_pdf(file_path: str) -> bool:
     return True
 
 
+
 def extract_pdf_text(file_path: str) -> list[dict]:
     """
     Extract text from a PDF file, preserving page numbers.
@@ -61,25 +62,38 @@ def extract_pdf_text(file_path: str) -> list[dict]:
 
     Returns:
         A list of dictionaries containing page numbers and text.
+
+    Raises:
+        FileNotFoundError: If the file does not exist.
+        ValueError: If the PDF is corrupted or unreadable.
     """
 
     pdf_path = Path(file_path)
 
+    # Check whether the file exists.
     if not pdf_path.exists():
         raise FileNotFoundError(
             f"PDF file not found: {file_path}"
         )
 
-    reader = PdfReader(pdf_path)
+    try:
+        # Read the PDF.
+        reader = PdfReader(pdf_path)
 
-    extracted_pages = []
+        extracted_pages = []
 
-    for page_number, page in enumerate(reader.pages, start=1):
-        text = page.extract_text() or ""
+        # Extract text from each page.
+        for page_number, page in enumerate(reader.pages, start=1):
+            text = page.extract_text() or ""
 
-        extracted_pages.append({
-            "page_number": page_number,
-            "text": text.strip()
-        })
+            extracted_pages.append({
+                "page_number": page_number,
+                "text": text.strip()
+            })
 
-    return extracted_pages
+        return extracted_pages
+
+    except PdfReadError as error:
+        raise ValueError(
+            "PDF file is corrupted or unreadable."
+        ) from error
