@@ -1,4 +1,7 @@
+from io import BytesIO
+
 from fastapi.testclient import TestClient
+from pypdf import PdfWriter
 
 from app.main import app
 from app.api.routes import documents as documents_route
@@ -64,3 +67,141 @@ def test_delete_document_not_found():
     # Check that the API returns HTTP 404.
     assert response.status_code == 404
     assert response.json()["detail"] == "Document not found."
+
+
+def test_upload_document_cleans_up_when_extraction_fails(
+    tmp_path,
+    monkeypatch
+):
+    # Create temporary storage directories.
+    documents_dir = tmp_path / "documents"
+    metadata_dir = tmp_path / "metadata"
+
+    documents_dir.mkdir()
+    metadata_dir.mkdir()
+
+    monkeypatch.setattr(
+        documents_route,
+        "STORAGE_DIR",
+        documents_dir
+    )
+
+    monkeypatch.setattr(
+        metadata_service,
+        "METADATA_DIR",
+        metadata_dir
+    )
+
+    # Create a valid PDF in memory.
+    pdf_buffer = BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.write(pdf_buffer)
+
+    pdf_bytes = pdf_buffer.getvalue()
+
+    # Simulate an extraction failure.
+    def mock_extract_pdf_text(file_path):
+        raise RuntimeError("Simulated extraction failure.")
+
+    monkeypatch.setattr(
+        documents_route,
+        "extract_pdf_text",
+        mock_extract_pdf_text
+    )
+
+    # Use a client that returns HTTP 500 instead of raising the exception.
+    test_client = TestClient(
+        app,
+        raise_server_exceptions=False
+    )
+
+    # Upload the PDF.
+    response = test_client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "sample.pdf",
+                pdf_bytes,
+                "application/pdf"
+            )
+        }
+    )
+
+    # The API should return HTTP 500.
+    assert response.status_code == 500
+
+    # No PDF or metadata should remain.
+    assert list(documents_dir.iterdir()) == []
+    assert list(metadata_dir.iterdir()) == []
+
+
+def test_upload_document_cleans_up_when_metadata_save_fails(
+    tmp_path,
+    monkeypatch
+):
+    # Create temporary storage directories.
+    documents_dir = tmp_path / "documents"
+    metadata_dir = tmp_path / "metadata"
+
+    documents_dir.mkdir()
+    metadata_dir.mkdir()
+
+    monkeypatch.setattr(
+        documents_route,
+        "STORAGE_DIR",
+        documents_dir
+    )
+
+    monkeypatch.setattr(
+        metadata_service,
+        "METADATA_DIR",
+        metadata_dir
+    )
+
+    # Create a valid PDF in memory.
+    pdf_buffer = BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.write(pdf_buffer)
+
+    pdf_bytes = pdf_buffer.getvalue()
+
+    # Simulate metadata saving that fails after creating a partial file.
+    def mock_save_document_metadata(metadata):
+        metadata_path = metadata_dir / f"{metadata.document_id}.json"
+        metadata_path.write_text(
+            '{"partial": true}',
+            encoding="utf-8"
+        )
+        raise OSError("Simulated metadata save failure.")
+
+    monkeypatch.setattr(
+        documents_route,
+        "save_document_metadata",
+        mock_save_document_metadata
+    )
+
+    test_client = TestClient(
+        app,
+        raise_server_exceptions=False
+    )
+
+    # Upload the PDF.
+    response = test_client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "sample.pdf",
+                pdf_bytes,
+                "application/pdf"
+            )
+        }
+    )
+
+    # The API should return HTTP 500.
+    assert response.status_code == 500
+
+    # Both directories should be empty.
+    assert list(documents_dir.iterdir()) == []
+    assert list(metadata_dir.iterdir()) == []

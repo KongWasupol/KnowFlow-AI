@@ -52,23 +52,40 @@ async def upload_document(file: UploadFile = File(...)):
     # Create the permanent storage path.
     saved_file_path = STORAGE_DIR / f"{document_id}.pdf"
 
-    # Save the validated PDF.
-    saved_file_path.write_bytes(file_contents)
+    try:
+        # Save the validated PDF.
+        saved_file_path.write_bytes(file_contents)
 
-    # Extract text from the saved PDF.
-    extracted_pages = extract_pdf_text(str(saved_file_path))
+        # Extract text from the saved PDF.
+        extracted_pages = extract_pdf_text(str(saved_file_path))
 
-    # Create document metadata.
-    metadata = DocumentMetadata(
-        document_id=document_id,
-        filename=file.filename or "uploaded.pdf",
-        file_path=str(saved_file_path),
-        content_type=file.content_type or "application/pdf",
-        page_count=len(extracted_pages)
-    )
+        # Create document metadata.
+        metadata = DocumentMetadata(
+            document_id=document_id,
+            filename=file.filename or "uploaded.pdf",
+            file_path=str(saved_file_path),
+            content_type=file.content_type or "application/pdf",
+            page_count=len(extracted_pages)
+        )
 
-    # Save document metadata as JSON.
-    save_document_metadata(metadata)
+        # Save document metadata as JSON.
+        save_document_metadata(metadata)
+
+    except Exception:
+        # Try to remove the PDF without hiding the original error.
+        try:
+            saved_file_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+        # Try to remove metadata without hiding the original error.
+        try:
+            delete_document_metadata(document_id)
+        except OSError:
+            pass
+
+        # Pass the original error to FastAPI.
+        raise
 
     return {
         "document_id": document_id,
