@@ -1,4 +1,3 @@
-
 import tempfile
 import uuid
 from pathlib import Path
@@ -7,12 +6,12 @@ from fastapi import APIRouter, UploadFile, File, HTTPException
 
 from app.models.document import DocumentMetadata
 from app.services.pdf_service import validate_pdf, extract_pdf_text
-from app.services.metadata_service import save_document_metadata
 
 from app.services.metadata_service import (
     save_document_metadata,
     get_all_document_metadata,
-    get_document_metadata
+    get_document_metadata,
+    delete_document_metadata
 )
 
 router = APIRouter(
@@ -107,3 +106,32 @@ async def get_document(document_id: str):
         )
 
     return document
+
+
+@router.delete("/{document_id}")
+async def delete_document(document_id: str):
+
+    # Retrieve document metadata.
+    document = get_document_metadata(document_id)
+
+    # Return 404 if the document doesn't exist.
+    if document is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found."
+        )
+
+    # Build the PDF file path using the document ID.
+    pdf_path = STORAGE_DIR / f"{document_id}.pdf"
+
+    # Delete the PDF file if it exists.
+    if pdf_path.exists():
+        pdf_path.unlink()
+
+    # Delete the document metadata.
+    delete_document_metadata(document_id)
+
+    return {
+        "document_id": document_id,
+        "message": "Document deleted successfully."
+    }

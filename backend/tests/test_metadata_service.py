@@ -121,3 +121,46 @@ def test_get_document_metadata_not_found(tmp_path, monkeypatch):
 
     # Verify that None is returned.
     assert result is None
+
+
+def test_delete_document_metadata(tmp_path, monkeypatch):
+    # Use a temporary directory.
+    monkeypatch.setattr(
+        metadata_service,
+        "METADATA_DIR",
+        tmp_path
+    )
+
+    # Create sample metadata.
+    document = DocumentMetadata(
+        document_id="test-004",
+        filename="document4.pdf",
+        file_path="storage/documents/test-004.pdf",
+        content_type="application/pdf",
+        page_count=4
+    )
+
+    # Save the metadata.
+    metadata_service.save_document_metadata(document)
+
+    # Delete the metadata.
+    result = metadata_service.delete_document_metadata("test-004")
+
+    # Verify deletion succeeded.
+    assert result is True
+    assert not (tmp_path / "test-004.json").exists()
+
+
+def test_delete_document_metadata_not_found(tmp_path, monkeypatch):
+    # Use a temporary directory.
+    monkeypatch.setattr(
+        metadata_service,
+        "METADATA_DIR",
+        tmp_path
+    )
+
+    # Try to delete metadata that doesn't exist.
+    result = metadata_service.delete_document_metadata("missing-document")
+
+    # Verify deletion failed safely.
+    assert result is False

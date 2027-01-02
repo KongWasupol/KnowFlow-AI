@@ -68,3 +68,25 @@ def get_document_metadata(document_id: str) -> DocumentMetadata | None:
 
     # Convert JSON data into a DocumentMetadata object.
     return DocumentMetadata.model_validate(metadata_data)
+
+
+def delete_document_metadata(document_id: str) -> bool:
+    """
+    Delete metadata for one document by its ID.
+
+    Returns:
+        True if the metadata was deleted.
+        False if the metadata was not found.
+    """
+
+    # Build the metadata file path.
+    metadata_path = METADATA_DIR / f"{document_id}.json"
+
+    # Check whether the metadata file exists.
+    if not metadata_path.exists():
+        return False
+
+    # Delete the metadata file.
+    metadata_path.unlink()
+
+    return True
